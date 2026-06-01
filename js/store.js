@@ -52,6 +52,40 @@ const Store = (() => {
       11:'한 해의 마무리를 준비하는 11월, 귀사에 따뜻하고 보람찬 시간이 되시길 바랍니다.\n저희도 끝까지 최선을 다해 보답하겠습니다.',
       12:'기온이 내려가 감기에 걸리기 쉬운 날씨입니다.\n옷차림에 신경 쓰시고\n올 한 해 잘 마무리하시길 바랍니다.',
     },
+    // 견적용 지종 목록 (id, 표시명)
+    papers: [
+      { id:"AB270",   label:"AB 270g" },
+      { id:"AB300",   label:"AB 300g" },
+      { id:"AB350",   label:"AB 350g" },
+      { id:"AB400",   label:"AB 400g" },
+      { id:"AB295L",  label:"ABL 295g (라이트)" },
+      { id:"ABL325",  label:"ABL 325g (라이트)" },
+      { id:"ALK325",  label:"알리킹 325g" },
+      { id:"ACPK300", label:"아코팩 300g" },
+      { id:"ACPK350", label:"아코팩 350g" },
+      { id:"BT350",   label:"뷰티팩 350g" },
+      { id:"MK350",   label:"밍크지 Bold 350g" },
+      { id:"CCP350",  label:"CCP 350g" },
+      { id:"SC350",   label:"SC 350g (스노우)" },
+      { id:"SC400",   label:"SC 400g (스노우)" },
+    ],
+    // 지대 단가표 [지종][판형] = 원/R (견적서 확인값). 관리자에서 추가·수정 가능.
+    paperPrices: {
+      "AB270":   { "4x62":231140 },
+      "AB300":   { "ha4":245000,  "4x64":323454 },
+      "AB350":   { "ha4":518196,  "4x62":378612,  "4x64":399651,  "guk2":292530 },
+      "AB400":   { "4x62":427672, "4x64":427672,  "guk2":300888,  "46":455232 },
+      "AB295L":  { "ha4":300747,  "ha2":319600,   "4x64":300747,  "4x62":318438, "guk2":208394 },
+      "ABL325":  { "4x62":312032, "guk":243216,   "46":351036 },
+      "ALK325":  { "4x62":253890, "ha2":311922,   "guk2":217217 },
+      "ACPK300": { "ha4":357500,  "4x64":357500 },
+      "ACPK350": { "ha4":580000,  "4x62":580000,  "4x64":517000 },
+      "BT350":   { "ha4":465098 },
+      "MK350":   { "ha4":743200,  "4x64":743200 },
+      "CCP350":  { "ha4":547615 },
+      "SC350":   { "4x64":190395 },
+      "SC400":   { "4x64":213624 },
+    },
   };
 
   // ─── DB 열기 ───
@@ -100,7 +134,17 @@ const Store = (() => {
       const fresh = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
       await setRaw(fresh);
       cfg = await getRaw();
+      return cfg;
     }
+    // 기존 사용자: 새로 추가된 최상위 필드가 없으면 기본값으로 보충 (버전 업 호환)
+    let patched = false;
+    for (const key of Object.keys(DEFAULT_CONFIG)) {
+      if (cfg[key] === undefined) {
+        cfg[key] = JSON.parse(JSON.stringify(DEFAULT_CONFIG[key]));
+        patched = true;
+      }
+    }
+    if (patched) { await setRaw(cfg); cfg = await getRaw(); }
     return cfg;
   }
 

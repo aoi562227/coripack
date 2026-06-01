@@ -134,3 +134,33 @@ tr.row:hover { background:var(--green-lighter); cursor:pointer; }
 
 .toast { position:fixed; bottom:30px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--green-dark); color:#fff; padding:12px 24px; border-radius:10px; font-size:14px; font-weight:600; opacity:0; transition:.25s; z-index:200; pointer-events:none; }
 .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+/* ───── 견적 계산 패널 ───── */
+.quote-panel { background:#fbfdfc; border:1px solid var(--line); border-radius:10px; padding:14px; }
+.q-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:8px; }
+@media (max-width:680px){ .q-grid{ grid-template-columns:repeat(2,1fr);} }
+.q-grid label { display:flex; flex-direction:column; font-size:11px; color:var(--muted); font-weight:600; gap:3px; }
+.q-grid input, .q-grid select { padding:7px 8px; border:1px solid var(--line); border-radius:7px; font-size:13px; font-family:inherit; background:#fff; color:var(--ink); }
+.q-grid input:focus, .q-grid select:focus { outline:1.5px solid var(--green); border-color:var(--green); }
+.q-grid label.q-check { flex-direction:row; align-items:center; gap:6px; font-size:13px; color:var(--ink); padding-top:18px; }
+.q-grid label.q-check input { width:auto; }
+.q-result { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px; }
+@media (max-width:680px){ .q-result{ grid-template-columns:1fr;} }
+.q-layout-info { font-size:13px; margin-bottom:8px; line-height:1.5; }
+.q-breakdown { width:100%; border-collapse:collapse; font-size:13px; }
+.q-breakdown td { padding:4px 8px; border-bottom:1px solid #eef3f0; }
+.q-breakdown td:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+.q-breakdown tr.q-sum td { font-weight:700; color:var(--green-dark); border-top:2px solid var(--line); border-bottom:none; padding-top:6px; }
+.q-perea { background:var(--green-light); border-radius:8px; padding:10px 12px; margin-top:10px; font-size:14px; text-align:center; }
+.q-perea b { font-size:20px; color:var(--green-dark); }
+
+/* ───── 지대단가 테이블 ───── */
+.paper-table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:9px; }
+.paper-table { width:100%; border-collapse:collapse; font-size:12.5px; min-width:640px; }
+.paper-table th { background:var(--green-lighter); padding:8px 6px; text-align:center; font-size:11px; color:var(--green-dark); border-bottom:1px solid var(--line); }
+.paper-table th.paper-name, .paper-table td.paper-name { text-align:left; position:sticky; left:0; background:#fff; font-weight:600; padding-left:10px; white-space:nowrap; }
+.paper-table th.paper-name { background:var(--green-lighter); }
+.paper-table td { padding:3px; border-bottom:1px solid #eef3f0; }
+.paper-cell { width:100%; min-width:62px; padding:5px 4px; border:1px solid transparent; border-radius:5px; font-size:12px; text-align:right; font-family:inherit; background:#fafdfb; }
+.paper-cell:focus { outline:none; border-color:var(--green); background:#fff; }
+.paper-cell::placeholder { color:#cdd8d2; }

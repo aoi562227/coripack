@@ -141,12 +141,144 @@ const App = (() => {
     const internalHTML=a.internal.length?`<div class="block"><div class="block-title">📋 내부 확인 사항</div><ul style="font-size:13.5px;">${a.internal.map(i=>`<li style="margin:4px 0 4px 18px;">${esc(i)}</li>`).join('')}</ul></div>`:'';
     const partnerHTML=a.partner.length?`<div class="block"><div class="block-title">🏭 협력사 문의 내용</div><ul style="font-size:13.5px;">${a.partner.map(i=>`<li style="margin:4px 0 4px 18px;">${esc(i)}</li>`).join('')}</ul></div>`:'';
 
+    const quoteHTML=renderQuotePanel(p);
+
     const savedHTML=showSaved?`<div class="saved-flag">✓ 문의 목록에 저장되었습니다</div>`:'';
-    document.getElementById('result').innerHTML=savedHTML+`<div class="spec-grid">${specHTML}</div>`+riskHTML+missingHTML+qHTML+mailHTML+internalHTML+partnerHTML;
+    document.getElementById('result').innerHTML=savedHTML+`<div class="spec-grid">${specHTML}</div>`+riskHTML+missingHTML+qHTML+quoteHTML+mailHTML+internalHTML+partnerHTML;
+    // 저장된 견적 결과가 있으면 다시 그려줌
+    if(currentResult && currentResult.quote) renderQuoteResult(currentResult.quote);
   }
 
   function selectMail(k){ activeMailKey=k; if(currentResult) render(currentResult.parsed,currentResult.ai,false); }
   function copyMail(){ const t=document.getElementById('mailbox').innerText; navigator.clipboard.writeText(t).then(()=>{ const b=document.querySelector('.copy-mini'); const o=b.textContent; b.textContent='✓ 복사됨'; setTimeout(()=>b.textContent=o,1500); }); }
+
+  // ═══════ 견적 계산 ═══════
+  function comma(n){ return (n||0).toLocaleString('ko-KR'); }
+
+  // 견적 입력 패널 HTML (규격·수량은 문의에서 자동, 옵션은 선택)
+  function renderQuotePanel(p){
+    const cfg = Store.config();
+    const w=numOnly(p.w), h=numOnly(p.h), d=numOnly(p.d), qty=numOnly(p.qty);
+    const paperOpts = (cfg.papers||[]).map(pp=>`<option value="${esc(pp.id)}">${esc(pp.label)}</option>`).join('');
+    const sheetOpts = Quote.BASE_SHEETS.map(s=>`<option value="${esc(s.id)}">${esc(s.label)}</option>`).join('');
+    const boxOpts = Quote.BOX_TYPES.map(b=>`<option value="${esc(b.id)}">${esc(b.label)}</option>`).join('');
+    const coatOpts = Quote.COAT_OPTS.map(c=>`<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('');
+    const thomOpts = Quote.THOMSON_OPTS.map(t=>`<option value="${esc(t.id)}" ${t.id==='n'?'selected':''}>${esc(t.label)}</option>`).join('');
+    const glueOpts = Quote.GLUE_OPTS.map(g=>`<option value="${esc(g.id)}">${esc(g.label)}</option>`).join('');
+
+    return `<div class="block quote-panel">
+      <div class="block-title"><span class="num">₩</span>견적 계산 <span style="font-weight:400;color:var(--muted);font-size:11px;">(규격·수량 자동 입력됨 · 옵션 선택 후 계산)</span></div>
+      <div class="q-grid">
+        <label>가로(W)<input id="q_w" type="number" value="${w}"></label>
+        <label>세로(D)<input id="q_d" type="number" value="${d}"></label>
+        <label>높이(H)<input id="q_h" type="number" value="${h}"></label>
+        <label>수량<input id="q_qty" type="number" value="${qty}"></label>
+      </div>
+      <div class="q-grid">
+        <label>구조<select id="q_box">${boxOpts}</select></label>
+        <label>지종<select id="q_paper">${paperOpts}</select></label>
+        <label>판형<select id="q_sheet">${sheetOpts}</select></label>
+        <label>지대단가 직접<input id="q_mprice" type="number" placeholder="원/R (선택)"></label>
+      </div>
+      <div class="q-grid">
+        <label>별색 도수<input id="q_sp" type="number" value="0" min="0" max="8"></label>
+        <label class="q-check"><input id="q_bk" type="checkbox"> 먹 1도</label>
+        <label class="q-check"><input id="q_uv" type="checkbox"> UV인쇄</label>
+        <label>코팅<select id="q_coat">${coatOpts}</select></label>
+      </div>
+      <div class="q-grid">
+        <label>톰슨<select id="q_thom">${thomOpts}</select></label>
+        <label>접착<select id="q_glue">${glueOpts}</select></label>
+        <label class="q-check"><input id="q_die" type="checkbox" checked> 목형 신규</label>
+        <label>목형비<input id="q_diep" type="number" value="180000"></label>
+      </div>
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn-primary" onclick="App.runQuote()">💰 견적 계산</button>
+      </div>
+      <div id="quoteResult"></div>
+    </div>`;
+  }
+
+  function readQuoteInputs(){
+    const g=id=>document.getElementById(id);
+    return {
+      W:parseFloat(g('q_w').value), D:parseFloat(g('q_d').value), H:parseFloat(g('q_h').value),
+      qty:parseInt(g('q_qty').value)||0, boxType:g('q_box').value,
+      paperId:g('q_paper').value, sheetId:g('q_sheet').value,
+      manualPrice:g('q_mprice').value,
+      fpSp:parseInt(g('q_sp').value)||0, fpBk:g('q_bk').checked, fpUv:g('q_uv').checked,
+      coatId:g('q_coat').value, thomId:g('q_thom').value, glueId:g('q_glue').value,
+      newDie:g('q_die').checked, dieP:parseInt(g('q_diep').value)||180000, dieQ:1,
+    };
+  }
+
+  function runQuote(){
+    const opts=readQuoteInputs();
+    const res=Quote.compute(opts);
+    if(res.error){ document.getElementById('quoteResult').innerHTML=`<div class="risk"><b>계산 불가:</b> ${esc(res.error)}${res.netW?` (전개도 ${res.netW}×${res.netH}mm)`:''}</div>`; return; }
+    // 견적 결과를 현재 레코드에 저장 (선택 옵션도 같이)
+    if(currentResult){ currentResult.quote={opts,res}; Store.inqPut(currentResult).then(refresh); }
+    renderQuoteResult({opts,res});
+  }
+
+  function renderQuoteResult(quote){
+    const {opts,res}=quote;
+    const box=document.getElementById('quoteResult');
+    if(!box) return;
+    const svg=Quote.renderLayoutSVG(res.sheet,res.layout,300);
+    const b=res.breakdown;
+    const priceNote = res.priceConfirmed ? '' : (res.noData ? ' <span style="color:var(--danger-ink)">⚠️ 단가 미등록 (관리자에서 입력 필요)</span>' : ` <span style="color:var(--warn-ink)">추정 단가(${res.priceEstimateFrom} 기준)</span>`);
+    const warn = res.gtypeWarning ? `<div class="risk" style="margin-bottom:10px;"><b>⚠️</b> ${esc(res.gtypeWarning)}</div>` : '';
+
+    box.innerHTML=`
+      ${warn}
+      <div class="q-result">
+        <div class="q-result-left">
+          <div class="q-layout-info">
+            <b>${esc(res.sheet.label)}</b> · <b>${res.up}up</b> · 수율 ${res.utilPct}%<br>
+            <span style="color:var(--muted);font-size:12px;">전개도 ${res.netW}×${res.netH}mm · 지대 ${res.R}R${priceNote}</span>
+          </div>
+          ${svg}
+        </div>
+        <div class="q-result-right">
+          <table class="q-breakdown">
+            <tr><td>지대</td><td>${comma(b.paper)}</td></tr>
+            <tr><td>소부</td><td>${comma(b.soboo)}</td></tr>
+            <tr><td>인쇄</td><td>${comma(b.print)}</td></tr>
+            <tr><td>코팅</td><td>${comma(b.coat)}</td></tr>
+            <tr><td>톰슨</td><td>${comma(b.thom)}</td></tr>
+            <tr><td>접착</td><td>${comma(b.glue)}</td></tr>
+            <tr><td>관리비</td><td>${comma(b.admin)}</td></tr>
+            <tr class="q-sum"><td>공정합계</td><td>${comma(res.processTot)}</td></tr>
+            ${res.dieAmt?`<tr><td>목형비(별도)</td><td>${comma(res.dieAmt)}</td></tr>`:''}
+          </table>
+          <div class="q-perea">개당단가 <b>${comma(res.perEA)}원</b><br><span style="font-size:11px;color:var(--muted);">공정합계 ÷ ${comma(opts.qty)}개 (목형비 별도)</span></div>
+          <button class="btn-primary" style="width:100%;margin-top:10px;" onclick="App.applyQuoteToMail()">✉️ 이 단가를 메일에 반영</button>
+        </div>
+      </div>`;
+  }
+
+  // 견적 단가를 메일 템플릿에 반영 (CT 가견적으로 전환 + 값 삽입)
+  function applyQuoteToMail(){
+    if(!currentResult || !currentResult.quote){ alert('먼저 견적을 계산하세요.'); return; }
+    // CT 가견적 템플릿이 있으면 그걸로, 없으면 현재 유지
+    const cfg=Store.config();
+    if(cfg.templates['CT 가견적']) activeMailKey='CT 가견적';
+    render(currentResult.parsed, currentResult.ai, false);
+    // 렌더 후 mailbox 텍스트의 ___원 / 단가 자리를 실제 값으로 치환
+    const res=currentResult.quote.res;
+    const mb=document.getElementById('mailbox');
+    if(mb){
+      let txt=mb.innerText;
+      // "단가: ___원" → 실제 개당단가
+      txt=txt.replace(/단가\s*:\s*_+\s*원/g, `단가: ${comma(res.perEA)}원`);
+      txt=txt.replace(/개당 약 _+원/g, `개당 약 ${comma(res.perEA)}원`);
+      txt=txt.replace(/_+원/g, `${comma(res.perEA)}원`);
+      mb.innerText=txt;
+    }
+    // 스크롤 살짝 위로(메일 보이게)
+    mb && mb.scrollIntoView({behavior:'smooth',block:'center'});
+  }
 
   // ─── 샘플/입력 ───
   const SAMPLE="* 회사명 :\t제주해본\n* 담당자 :\t윤지운\n* 연락처 :\t010-5838-0479\n* 메일주소 :\twldns5429@gmail.com\n* 예산 :\t300 만원\n어떤 형태를 원하시나요? :\t맞춤형식\n어떤 내용물이 들어가나요? :\t식품/기타\n가로 :\t450 mm\n세로 :\t310 mm\n높이 :\t150 mm\n예상 무게 :\t5000 g\n희망 수량 :\t500 개\n문의내용 : \t\n스티로폼 박스용 슬리브를 제작하고싶습니다.";
@@ -206,6 +338,7 @@ const App = (() => {
     refresh, analyze, render, selectMail, copyMail, loadSample, clearInput,
     renderList, changeStatus, delRecord, openDetail, closeModal, renderStats,
     exportJSON, importJSON,
+    runQuote, applyQuoteToMail,
     // admin.js / 외부에서 쓸 유틸
     esc, STATUS, getRecords: ()=>allRecords,
   };

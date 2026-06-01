@@ -21,11 +21,13 @@ const Admin = (() => {
       <div class="admin-nav">
         <button class="admin-tab ${sec==='templates'?'active':''}" onclick="Admin.go('templates')">✉️ 메일 템플릿</button>
         <button class="admin-tab ${sec==='company'?'active':''}" onclick="Admin.go('company')">🏢 회사·설정</button>
+        <button class="admin-tab ${sec==='paper'?'active':''}" onclick="Admin.go('paper')">📄 지대단가</button>
         <button class="admin-tab ${sec==='data'?'active':''}" onclick="Admin.go('data')">💾 데이터 관리</button>
       </div>`;
     let body='';
     if(sec==='templates') body=renderTemplates();
     else if(sec==='company') body=renderCompany();
+    else if(sec==='paper') body=renderPaper();
     else if(sec==='data') body=renderData();
     document.getElementById('view-admin').innerHTML = nav + body;
   }
@@ -198,6 +200,76 @@ const Admin = (() => {
     toast('인사말이 저장되었습니다');
   }
 
+  // ─────────── 지대단가 관리 ───────────
+  // 지종 × 판형 그리드로 단가(원/R) 표시·수정. 빈칸은 미등록(추정 사용).
+  const SHEET_COLS = [
+    {id:'ha4',label:'하4'},{id:'ha2',label:'하2'},{id:'4x62',label:'4×62'},
+    {id:'4x64',label:'4×64'},{id:'guk2',label:'국2'},{id:'guk',label:'국전'},{id:'46',label:'46전'},
+  ];
+  function renderPaper(){
+    const cfg = Store.config();
+    const papers = cfg.papers || [];
+    const prices = cfg.paperPrices || {};
+    const head = SHEET_COLS.map(c=>`<th>${c.label}</th>`).join('');
+    const rows = papers.map(p=>{
+      const cells = SHEET_COLS.map(c=>{
+        const v = prices[p.id]?.[c.id] || '';
+        return `<td><input class="paper-cell" data-paper="${esc(p.id)}" data-sheet="${esc(c.id)}" type="number" value="${v}" placeholder="-"></td>`;
+      }).join('');
+      return `<tr><td class="paper-name">${esc(p.label)}</td>${cells}</tr>`;
+    }).join('');
+
+    return `
+    <div class="panel">
+      <h2><span class="dot"></span>지대 단가표 (원/R)</h2>
+      <p class="admin-hint">지종 × 판형별 1연(R)당 단가입니다. 빈칸은 미등록 → 견적 시 같은 지종의 가까운 판형에서 추정합니다. 값을 채우면 추정 대신 정확한 단가가 적용됩니다.</p>
+      <div class="paper-table-wrap">
+        <table class="paper-table">
+          <thead><tr><th class="paper-name">지종</th>${head}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <div class="admin-btn-row" style="margin-top:12px;">
+        <button class="btn-primary" onclick="Admin.savePaper()">💾 단가표 저장</button>
+      </div>
+      <div class="admin-divider"></div>
+      <h2><span class="dot"></span>지종 추가</h2>
+      <p class="admin-hint">목록에 없는 지종을 추가합니다. (예: 매직콬 280g)</p>
+      <div class="admin-btn-row">
+        <input id="newPaperId" class="admin-input" style="flex:1" placeholder="코드 (예: MGC280)">
+        <input id="newPaperLabel" class="admin-input" style="flex:2" placeholder="표시명 (예: 매직콬 280g)">
+        <button class="btn-ghost" onclick="Admin.addPaper()">+ 추가</button>
+      </div>
+    </div>`;
+  }
+
+  async function savePaper(){
+    const cfg = Store.config();
+    const newPrices = {};
+    document.querySelectorAll('.paper-cell').forEach(inp=>{
+      const pid = inp.getAttribute('data-paper');
+      const sid = inp.getAttribute('data-sheet');
+      const v = parseInt(inp.value);
+      if(v>0){ if(!newPrices[pid]) newPrices[pid]={}; newPrices[pid][sid]=v; }
+    });
+    cfg.paperPrices = newPrices;
+    await Store.saveConfig(cfg);
+    toast('지대 단가표가 저장되었습니다');
+  }
+
+  async function addPaper(){
+    const cfg = Store.config();
+    const id = document.getElementById('newPaperId').value.trim();
+    const label = document.getElementById('newPaperLabel').value.trim();
+    if(!id || !label){ alert('코드와 표시명을 모두 입력하세요.'); return; }
+    if((cfg.papers||[]).some(p=>p.id===id)){ alert('이미 같은 코드의 지종이 있습니다.'); return; }
+    if(!cfg.papers) cfg.papers=[];
+    cfg.papers.push({id,label});
+    await Store.saveConfig(cfg);
+    render();
+    toast('지종이 추가되었습니다');
+  }
+
   // ─────────── 3) 데이터 관리 ───────────
   function renderData(){
     const recs = App.getRecords();
@@ -324,6 +396,7 @@ const Admin = (() => {
   return {
     open, render, go, editTpl, saveTpl, addTpl, deleteTpl, previewTpl,
     saveCompany, saveForms, saveGreetings,
+    savePaper, addPaper,
     bulkStatus, clearAll, resetSettings, exportSettings, importSettings,
   };
 })();
