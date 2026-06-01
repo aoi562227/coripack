@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>코리팩 문의관리</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="topbar">
+  <div class="logo">코</div>
+  <h1>코리팩 문의관리</h1>
+  <div class="tabs">
+    <button class="tab active" data-view="analyze" onclick="switchView('analyze')">분석</button>
+    <button class="tab" data-view="list" onclick="switchView('list')">문의 목록</button>
+    <button class="tab" data-view="stats" onclick="switchView('stats')">통계</button>
+    <button class="tab admin-entry" data-view="admin" onclick="switchView('admin')">⚙️ 관리자</button>
+  </div>
+  <div class="right">
+    <button class="icon-btn" onclick="App.exportJSON()">⬇ 백업</button>
+    <button class="icon-btn" onclick="document.getElementById('importFile').click()">⬆ 복원</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="App.importJSON(event)">
+  </div>
+</div>
+
+<div class="wrap">
+  <!-- 분석 -->
+  <div class="view active" id="view-analyze">
+    <div class="layout">
+      <div class="panel">
+        <h2><span class="dot"></span>고객 문의 원문</h2>
+        <textarea id="input" placeholder="상담폼 또는 문의 메일 전문을 붙여넣으세요.
+
+예)
+* 회사명 : 제주해본
+* 담당자 : 윤지운
+* 연락처 : 010-5838-0479
+* 메일주소 : wldns5429@gmail.com
+* 예산 : 300 만원
+어떤 형태를 원하시나요? : 맞춤형식
+...
+문의내용 :
+스티로폼 박스용 슬리브를 제작하고 싶습니다."></textarea>
+        <div class="btn-row analyze-btns">
+          <button class="btn-primary" onclick="App.analyze()">📋 정리 + 저장</button>
+          <button class="btn-ghost" onclick="App.loadSample()">예시</button>
+          <button class="btn-ghost" onclick="App.clearInput()">지우기</button>
+        </div>
+        <p class="hint">⌨️ Ctrl+Enter 로 바로 정리 · API 불필요, 완전 오프라인 작동</p>
+      </div>
+      <div class="panel">
+        <h2><span class="dot"></span>정리 결과</h2>
+        <div id="result"><div class="placeholder"><div class="big">📦</div>왼쪽에 문의를 붙여넣고<br>정리 버튼을 누르세요.</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 목록 -->
+  <div class="view" id="view-list">
+    <div class="panel">
+      <div class="list-controls">
+        <input class="search-input" id="search" placeholder="🔍 회사명·담당자·제품·메모 검색..." oninput="App.renderList()">
+        <select class="filter-sel" id="statusFilter" onchange="App.renderList()">
+          <option value="">전체 상태</option>
+          <option value="new">접수</option><option value="quote">견적발송</option>
+          <option value="won">수주</option><option value="prod">제작중</option>
+          <option value="done">완료</option><option value="lost">실주</option>
+        </select>
+      </div>
+      <div id="listBody"></div>
+    </div>
+  </div>
+
+  <!-- 통계 -->
+  <div class="view" id="view-stats"><div id="statsBody"></div></div>
+
+  <!-- 관리자 -->
+  <div class="view" id="view-admin"></div>
+</div>
+
+<!-- 상세 모달 -->
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)App.closeModal()">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<!-- 데이터 계층 → 사용자 기능 → 관리자 순서로 로드 -->
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+<script src="js/admin.js"></script>
+<script>
+  // 탭 전환
+  function switchView(v){
+    document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.getElementById('view-'+v).classList.add('active');
+    document.querySelector('.tab[data-view="'+v+'"]').classList.add('active');
+    if(v==='list') App.renderList();
+    if(v==='stats') App.renderStats();
+    if(v==='admin') Admin.open();
+  }
+
+  // 단축키
+  document.addEventListener('keydown', e=>{
+    if(e.ctrlKey && e.key==='Enter') App.analyze();
+    if(e.key==='Escape') App.closeModal();
+  });
+
+  // 초기화: DB+설정 로드 → 목록/통계 그리기
+  window.addEventListener('load', async ()=>{
+    await Store.init();
+    await App.refresh();
+    App.renderList();
+    App.renderStats();
+  });
+</script>
+</body>
+</html>
