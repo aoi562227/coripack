@@ -149,8 +149,33 @@ const App = (() => {
     if(currentResult && currentResult.quote) renderQuoteResult(currentResult.quote);
   }
 
-  function selectMail(k){ activeMailKey=k; if(currentResult) render(currentResult.parsed,currentResult.ai,false); }
-  function copyMail(){ const t=document.getElementById('mailbox').innerText; navigator.clipboard.writeText(t).then(()=>{ const b=document.querySelector('.copy-mini'); const o=b.textContent; b.textContent='✓ 복사됨'; setTimeout(()=>b.textContent=o,1500); }); }
+  function selectMail(k){
+    activeMailKey=k;
+    const p = currentResult ? currentResult.parsed : {};
+    const filled = fillTemplate(k, p);
+    const modalBg = document.getElementById('modalBg');
+    const scope = (modalBg && modalBg.classList.contains('show'))
+      ? document.getElementById('modalContent')
+      : document.getElementById('result');
+    if(!scope) return;
+    const box = scope.querySelector('#mailbox');
+    if(box) box.textContent = filled;
+    scope.querySelectorAll('.mail-tab').forEach(b=>{
+      b.classList.toggle('active', b.textContent === k);
+    });
+  }
+  function copyMail(){
+    const modalBg = document.getElementById('modalBg');
+    const scope = (modalBg && modalBg.classList.contains('show'))
+      ? document.getElementById('modalContent')
+      : document.getElementById('result');
+    const box = scope ? scope.querySelector('#mailbox') : document.getElementById('mailbox');
+    if(!box) return;
+    navigator.clipboard.writeText(box.innerText).then(()=>{
+      const b = scope ? scope.querySelector('.copy-mini') : document.querySelector('.copy-mini');
+      if(b){ const o=b.textContent; b.textContent='✓ 복사됨'; setTimeout(()=>b.textContent=o,1500); }
+    });
+  }
 
   // ═══════ 견적 계산 ═══════
   function comma(n){ return (n||0).toLocaleString('ko-KR'); }
